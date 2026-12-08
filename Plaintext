@@ -1,0 +1,15 @@
+/
+├── index.html
+├── package.json
+├── public/
+│   └── models/          <-- Aquí subirás tus .glb reales
+└── src/
+    ├── main.js
+    ├── shaders/skyShader.js
+    ├── assets/assetLoader.js
+    ├── data/missions.js
+    ├── world/openWorld.js
+    └── entities/
+        ├── horse.js
+        ├── playerCombat.js
+        └── aiBots.js
