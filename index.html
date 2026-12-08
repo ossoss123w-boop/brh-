@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BERSERK: El Espadachín Negro 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { overflow: hidden; background: #09090b; font-family: 'Segoe UI', system-ui, sans-serif; color: #f4f4f5; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* HUD Principal */
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+    .bars { position: absolute; top: 20px; left: 24px; width: 290px; display: flex; flex-direction: column; gap: 8px; }
+    .bar-wrap { background: rgba(10, 10, 14, 0.75); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; padding: 3px; backdrop-filter: blur(4px); }
+    .bar-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-bottom: 2px; display: flex; justify-content: space-between; }
+    .bar-fill { height: 10px; border-radius: 2px; transition: width 0.12s ease-out; }
+    #hp-fill { background: linear-gradient(90deg, #991b1b, #ef4444); width: 100%; }
+    #stamina-fill { background: linear-gradient(90deg, #15803d, #22c55e); width: 100%; }
+    #rage-fill { background: linear-gradient(90deg, #581c87, #dc2626); width: 0%; }
+    #horse-wrap { display: none; }
+    #horse-fill { background: linear-gradient(90deg, #b45309, #f59e0b); width: 100%; }
+
+    /* Brújula y Misión Activa */
+    .compass-box { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; background: rgba(10,10,14,0.72); border: 1px solid rgba(255,255,255,0.15); padding: 8px 20px; border-radius: 6px; backdrop-filter: blur(6px); min-width: 340px; }
+    #mission-title { font-size: 13px; font-weight: 800; color: #f87171; letter-spacing: 1px; text-transform: uppercase; }
+    #mission-obj { font-size: 13px; color: #e4e4e7; margin-top: 2px; }
+    #compass-dir { font-size: 12px; color: #fbbf24; font-weight: 700; margin-top: 4px; }
+
+    /* Habilidades y Escuadrón */
+    .skills-box { position: absolute; bottom: 20px; left: 24px; display: flex; gap: 8px; }
+    .skill-slot { background: rgba(12,12,16,0.8); border: 1px solid rgba(255,255,255,0.2); padding: 6px 10px; border-radius: 6px; font-size: 11px; text-align: center; min-width: 72px; }
+    .skill-key { display: block; font-weight: 900; color: #fbbf24; font-size: 13px; }
+    .squad-box { position: absolute; bottom: 20px; right: 24px; background: rgba(12,12,16,0.8); border: 1px solid rgba(255,255,255,0.2); padding: 10px 14px; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+
+    /* Viñeta Armadura Berserker */
+    #berserk-vignette { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 130px rgba(220, 20, 20, 0); transition: box-shadow 0.4s; }
+    #berserk-vignette.active { box-shadow: inset 0 0 150px rgba(220, 20, 20, 0.85); }
+
+    /* Cinemáticas y Diálogos */
+    .cinema-bar { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height 0.45s ease; }
+    #bar-top { top: 0; }
+    #bar-bottom { bottom: 0; }
+    .cutscene-active #bar-top, .cutscene-active #bar-bottom { height: 11vh; }
+
+    #dialogue-box { position: fixed; bottom: 13vh; left: 50%; transform: translateX(-50%); width: min(760px, 90vw); background: rgba(9, 9, 12, 0.92); border: 1px solid #7f1d1d; border-left: 5px solid #dc2626; padding: 18px 24px; border-radius: 6px; z-index: 30; display: none; pointer-events: auto; }
+    #dialogue-speaker { font-size: 14px; font-weight: 900; color: #f87171; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px; }
+    #dialogue-text { font-size: 16px; line-height: 1.5; color: #f4f4f5; }
+    #dialogue-next { margin-top: 12px; background: #991b1b; color: #fff; border: none; padding: 6px 16px; border-radius: 4px; font-weight: 700; cursor: pointer; float: right; }
+
+    /* Pantalla de Inicio */
+    #start-screen { position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(24,24,27,0.82), #050507 95%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 20px; }
+    #start-screen h1 { font-size: clamp(2.2rem, 5vw, 4rem); letter-spacing: 4px; color: #ef4444; text-shadow: 0 0 25px rgba(239,68,68,0.5); }
+    #start-screen p { max-width: 620px; color: #a1a1aa; margin: 12px 0 24px; line-height: 1.5; }
+    .mission-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; width: min(860px, 95vw); margin-bottom: 24px; }
+    .m-btn { background: rgba(24,24,27,0.9); border: 1px solid #3f3f46; color: #e4e4e7; padding: 10px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 12px; transition: 0.2s; }
+    .m-btn:hover, .m-btn.selected { border-color: #ef4444; background: rgba(127,29,29,0.35); }
+    #play-btn { background: #dc2626; color: #fff; border: none; padding: 14px 38px; font-size: 16px; font-weight: 900; letter-spacing: 2px; border-radius: 6px; cursor: pointer; box-shadow: 0 0 20px rgba(220,38,38,0.5); }
+    #play-btn:hover { background: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div id="berserk-vignette"></div>
+  <div id="bar-top" class="cinema-bar"></div>
+  <div id="bar-bottom" class="cinema-bar"></div>
+
+  <div id="hud">
+    <div class="bars">
+      <div class="bar-wrap"><div class="bar-label"><span>SALUD (GUTS)</span><span id="hp-txt">100</span></div><div id="hp-fill" class="bar-fill"></div></div>
+      <div class="bar-wrap"><div class="bar-label"><span>ESTAMINA</span><span id="st-txt">100</span></div><div id="stamina-fill" class="bar-fill"></div></div>
+      <div class="bar-wrap"><div class="bar-label"><span>IRA BERSERKER [R]</span><span id="rg-txt">0%</span></div><div id="rage-fill" class="bar-fill"></div></div>
+      <div class="bar-wrap" id="horse-wrap"><div class="bar-label"><span>CORCEL (ESTAMINA)</span><span id="hs-txt">100</span></div><div id="horse-fill" class="bar-fill"></div></div>
+    </div>
+
+    <div class="compass-box">
+      <div id="mission-title">MISIÓN 1</div>
+      <div id="mission-obj">Cabalga hacia el objetivo</div>
+      <div id="compass-dir">N • 0m</div>
+    </div>
+
+    <div class="skills-box">
+      <div class="skill-slot"><span class="skill-key">CLIC IZQ</span>Combo x4</div>
+      <div class="skill-slot"><span class="skill-key">CLIC DER</span>Parry</div>
+      <div class="skill-slot"><span class="skill-key">SHIFT</span>Esquive</div>
+      <div class="skill-slot"><span class="skill-key">F</span>Ejecutar</div>
+      <div class="skill-slot"><span class="skill-key">Q / E / C</span>Armas</div>
+      <div class="skill-slot"><span class="skill-key">H / G</span>Caballo</div>
+    </div>
+
+    <div class="squad-box">
+      <b>BANDA DEL HALCÓN</b><br/>
+      [1] Seguir · [2] Cargar · [3] Escudo<br/>
+      [T] Hablar con aliado cercano
+    </div>
+  </div>
+
+  <div id="dialogue-box">
+    <div id="dialogue-speaker">GUTS</div>
+    <div id="dialogue-text">...</div>
+    <button id="dialogue-next">Continuar [ESPACIO / CLIC]</button>
+  </div>
+
+  <div id="start-screen">
+    <h1>BERSERK: ESPADACHÍN NEGRO</h1>
+    <p>Mundo abierto medieval en 3D · Combate visceral con la Matadragones · Caballos estilo RDR2 · Las 9 batallas de la historia en orden cronológico.</p>
+    <div class="mission-select" id="mission-grid"></div>
+    <button id="play-btn">ENTRAR AL MUNDO</button>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
